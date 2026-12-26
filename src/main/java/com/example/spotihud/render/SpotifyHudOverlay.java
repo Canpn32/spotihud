@@ -36,7 +36,7 @@ public class SpotifyHudOverlay implements IGuiOverlay {
                 renderSingleWidget(mc, guiGraphics, w, s, s.getSmoothProgress());
             }
         } else {
-            renderCard(guiGraphics, mc, s, 12, 12, 220, 88, s.getSmoothProgress());
+            renderCard(guiGraphics, mc, s, 12, 12, 240, 88, s.getSmoothProgress());
         }
     }
 
@@ -44,7 +44,7 @@ public class SpotifyHudOverlay implements IGuiOverlay {
         if (w == null || !w.visible) {
             return;
         }
-        renderCard(ctx, mc, s, w.x, w.y, Math.max(120, w.width), Math.max(56, w.height), progress);
+        renderCard(ctx, mc, s, w.x, w.y, Math.max(140, w.width), Math.max(60, w.height), progress);
     }
 
     public static void renderCard(GuiGraphics ctx, Minecraft mc, TrackState s, int x, int y, int w, int h) {
@@ -91,7 +91,7 @@ public class SpotifyHudOverlay implements IGuiOverlay {
         }
 
         int textX = coverX + coverSize + 10;
-        int maxTextW = Math.max(40, eqX - textX - 6);
+        int maxTextW = Math.max(48, eqX - textX - 8);
         String title = mc.font.plainSubstrByWidth(s.title, maxTextW);
         String artist = mc.font.plainSubstrByWidth(s.artist, maxTextW);
         ctx.drawString(mc.font, title, textX, y + 11, textMain, false);
