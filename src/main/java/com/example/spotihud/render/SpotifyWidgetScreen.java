@@ -10,36 +10,52 @@ import net.minecraft.network.chat.Component;
 public class SpotifyWidgetScreen extends Screen {
     private final SpotifyController controller;
 
+    private int cardX;
+    private int cardY;
+    private final int cardW = 220;
+    private final int cardH = 88;
+    private Button playPauseButton;
+
     public SpotifyWidgetScreen(SpotifyController controller) {
         super(Component.literal("Spotify Widget"));
         this.controller = controller;
     }
 
+    private void refreshPlayLabel() {
+        if (playPauseButton != null) {
+            playPauseButton.setMessage(Component.literal(controller.getState().isPlaying ? "⏸" : "▶"));
+        }
+    }
+
     @Override
     protected void init() {
-        int cardW = 220;
-        int cardH = 88;
-        int cardX = (this.width - cardW) / 2;
-        int cardY = (this.height - cardH) / 2 - 14;
-        int btnY = cardY + cardH + 12;
+        this.cardX = (this.width - this.cardW) / 2;
+        this.cardY = (this.height - this.cardH) / 2 - 14;
+        int btnY = this.cardY + this.cardH + 12;
 
         this.addRenderableWidget(Button.builder(
                 Component.literal("⏮"),
-                b -> controller.previousTrack()
-        ).bounds(cardX + 24, btnY, 28, 20).build());
+                b -> {
+                    controller.previousTrack();
+                    refreshPlayLabel();
+                }
+        ).bounds(this.cardX + 24, btnY, 28, 20).build());
 
-        this.addRenderableWidget(Button.builder(
+        this.playPauseButton = this.addRenderableWidget(Button.builder(
                 Component.literal(controller.getState().isPlaying ? "⏸" : "▶"),
                 b -> {
                     controller.togglePlayPause();
-                    b.setMessage(Component.literal(controller.getState().isPlaying ? "⏸" : "▶"));
+                    refreshPlayLabel();
                 }
-        ).bounds(cardX + 56, btnY, 34, 20).build());
+        ).bounds(this.cardX + 56, btnY, 34, 20).build());
 
         this.addRenderableWidget(Button.builder(
                 Component.literal("⏭"),
-                b -> controller.nextTrack()
-        ).bounds(cardX + 94, btnY, 28, 20).build());
+                b -> {
+                    controller.nextTrack();
+                    refreshPlayLabel();
+                }
+        ).bounds(this.cardX + 94, btnY, 28, 20).build());
 
         this.addRenderableWidget(Button.builder(
                 Component.literal("Opaklık: " + Math.round(HudTheme.opacity * 100) + "%"),
@@ -51,7 +67,7 @@ public class SpotifyWidgetScreen extends Screen {
                     HudTheme.setOpacity(next);
                     b.setMessage(Component.literal("Opaklık: " + Math.round(HudTheme.opacity * 100) + "%"));
                 }
-        ).bounds(cardX, btnY + 24, 106, 20).build());
+        ).bounds(this.cardX, btnY + 24, 106, 20).build());
 
         this.addRenderableWidget(Button.builder(
                 Component.literal("Tema: " + (HudTheme.followTrackTheme ? "Şarkı" : "Sabit")),
@@ -59,17 +75,43 @@ public class SpotifyWidgetScreen extends Screen {
                     HudTheme.followTrackTheme = !HudTheme.followTrackTheme;
                     b.setMessage(Component.literal("Tema: " + (HudTheme.followTrackTheme ? "Şarkı" : "Sabit")));
                 }
-        ).bounds(cardX + 114, btnY + 24, 106, 20).build());
+        ).bounds(this.cardX + 114, btnY + 24, 106, 20).build());
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0) {
+            int ctrlY = this.cardY + 62;
+            int centerX = this.cardX + this.cardW / 2;
+
+            if (mouseY >= ctrlY - 4 && mouseY <= ctrlY + 14) {
+                if (Math.abs(mouseX - (centerX - 38)) <= 12) {
+                    controller.previousTrack();
+                    refreshPlayLabel();
+                    return true;
+                }
+                if (Math.abs(mouseX - centerX) <= 12) {
+                    controller.togglePlayPause();
+                    refreshPlayLabel();
+                    return true;
+                }
+                if (Math.abs(mouseX - (centerX + 38)) <= 12) {
+                    controller.nextTrack();
+                    refreshPlayLabel();
+                    return true;
+                }
+            }
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
     }
 
     @Override
     public void render(GuiGraphics ctx, int mouseX, int mouseY, float partialTick) {
         this.renderBackground(ctx);
-        int cardW = 220;
-        int cardH = 88;
-        int cardX = (this.width - cardW) / 2;
-        int cardY = (this.height - cardH) / 2 - 14;
-        SpotifyHudOverlay.renderCard(ctx, this.minecraft, controller.getState(), cardX, cardY, cardW, cardH);
+        this.cardX = (this.width - this.cardW) / 2;
+        this.cardY = (this.height - this.cardH) / 2 - 14;
+        refreshPlayLabel();
+        SpotifyHudOverlay.renderCard(ctx, this.minecraft, controller.getState(), this.cardX, this.cardY, this.cardW, this.cardH);
         super.render(ctx, mouseX, mouseY, partialTick);
     }
 
