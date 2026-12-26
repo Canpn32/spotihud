@@ -1,6 +1,7 @@
 package com.example.spotihud.render;
 
 import com.example.spotihud.HudTheme;
+import com.example.spotihud.SpotiHudForgeMod;
 import com.example.spotihud.spotify.SpotifyController;
 import com.example.spotihud.spotify.TrackState;
 import com.example.spotihud.widget.HudWidget;
@@ -9,10 +10,14 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.client.gui.overlay.ForgeGui;
 import net.minecraftforge.client.gui.overlay.IGuiOverlay;
 
 public class SpotifyHudOverlay implements IGuiOverlay {
+    private static final ResourceLocation PANEL_SPRITE =
+            new ResourceLocation(SpotiHudForgeMod.MODID, "textures/gui/sprites/remade_panel.png");
+
     private final SpotifyController controller;
     private final WidgetManager widgetManager;
 
@@ -81,8 +86,8 @@ public class SpotifyHudOverlay implements IGuiOverlay {
 
         RenderSystem.enableBlend();
 
-        // Kart arka planı ve çerçevesi
-        ctx.fill(x, y, x + w, y + h, cardBg);
+        // Kart arka planı (sprite varsa doku ile, yoksa düz renk ile)
+        drawCardBackground(mc, ctx, x, y, w, h, cardBg);
         ctx.renderOutline(x, y, w, h, cardBorder);
 
         // Sol: Kapak alanı
@@ -138,6 +143,14 @@ public class SpotifyHudOverlay implements IGuiOverlay {
         }
 
         RenderSystem.disableBlend();
+    }
+
+    private static void drawCardBackground(Minecraft mc, GuiGraphics ctx, int x, int y, int w, int h, int fallbackColor) {
+        if (mc.getResourceManager().getResource(PANEL_SPRITE).isPresent()) {
+            ctx.blit(PANEL_SPRITE, x, y, 0, 0, w, h, w, h);
+        } else {
+            ctx.fill(x, y, x + w, y + h, fallbackColor);
+        }
     }
 
     private static void drawScrollingArtist(GuiGraphics ctx, Font font, String artist, int x, int y, int maxWidth, int color) {
