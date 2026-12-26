@@ -12,7 +12,7 @@ public class SpotifyWidgetScreen extends Screen {
 
     private int cardX;
     private int cardY;
-    private final int cardW = 220;
+    private final int cardW = 240;
     private final int cardH = 88;
     private Button playPauseButton;
 
@@ -31,7 +31,7 @@ public class SpotifyWidgetScreen extends Screen {
     protected void init() {
         this.cardX = (this.width - this.cardW) / 2;
         this.cardY = (this.height - this.cardH) / 2 - 14;
-        int btnY = this.cardY + this.cardH + 12;
+        int btnY = this.cardY + this.cardH + 10;
 
         this.addRenderableWidget(Button.builder(
                 Component.literal("⏮"),
@@ -39,7 +39,7 @@ public class SpotifyWidgetScreen extends Screen {
                     controller.previousTrack();
                     refreshPlayLabel();
                 }
-        ).bounds(this.cardX + 24, btnY, 28, 20).build());
+        ).bounds(this.cardX + 34, btnY, 28, 20).build());
 
         this.playPauseButton = this.addRenderableWidget(Button.builder(
                 Component.literal(controller.getState().isPlaying ? "⏸" : "▶"),
@@ -47,7 +47,7 @@ public class SpotifyWidgetScreen extends Screen {
                     controller.togglePlayPause();
                     refreshPlayLabel();
                 }
-        ).bounds(this.cardX + 56, btnY, 34, 20).build());
+        ).bounds(this.cardX + 66, btnY, 34, 20).build());
 
         this.addRenderableWidget(Button.builder(
                 Component.literal("⏭"),
@@ -55,7 +55,7 @@ public class SpotifyWidgetScreen extends Screen {
                     controller.nextTrack();
                     refreshPlayLabel();
                 }
-        ).bounds(this.cardX + 94, btnY, 28, 20).build());
+        ).bounds(this.cardX + 104, btnY, 28, 20).build());
 
         this.addRenderableWidget(Button.builder(
                 Component.literal("Opaklık: " + Math.round(HudTheme.opacity * 100) + "%"),
@@ -67,7 +67,7 @@ public class SpotifyWidgetScreen extends Screen {
                     HudTheme.setOpacity(next);
                     b.setMessage(Component.literal("Opaklık: " + Math.round(HudTheme.opacity * 100) + "%"));
                 }
-        ).bounds(this.cardX, btnY + 24, 106, 20).build());
+        ).bounds(this.cardX, btnY + 24, 116, 20).build());
 
         this.addRenderableWidget(Button.builder(
                 Component.literal("Tema: " + (HudTheme.followTrackTheme ? "Şarkı" : "Sabit")),
@@ -75,7 +75,7 @@ public class SpotifyWidgetScreen extends Screen {
                     HudTheme.followTrackTheme = !HudTheme.followTrackTheme;
                     b.setMessage(Component.literal("Tema: " + (HudTheme.followTrackTheme ? "Şarkı" : "Sabit")));
                 }
-        ).bounds(this.cardX + 114, btnY + 24, 106, 20).build());
+        ).bounds(this.cardX + 124, btnY + 24, 116, 20).build());
     }
 
     @Override
