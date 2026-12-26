@@ -6,6 +6,7 @@ import com.example.spotihud.spotify.TrackState;
 import com.example.spotihud.widget.HudWidget;
 import com.example.spotihud.widget.WidgetManager;
 import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.client.Font;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraftforge.client.gui.overlay.ForgeGui;
@@ -44,7 +45,9 @@ public class SpotifyHudOverlay implements IGuiOverlay {
         if (w == null || !w.visible) {
             return;
         }
-        renderCard(ctx, mc, s, w.x, w.y, Math.max(140, w.width), Math.max(60, w.height), progress);
+        int drawW = Math.max(160, w.width);
+        int drawH = Math.max(68, w.height);
+        renderCard(ctx, mc, s, w.x, w.y, drawW, drawH, progress);
     }
 
     public static void renderCard(GuiGraphics ctx, Minecraft mc, TrackState s, int x, int y, int w, int h) {
@@ -67,15 +70,18 @@ public class SpotifyHudOverlay implements IGuiOverlay {
 
         RenderSystem.enableBlend();
 
+        // Ana kart gövdesi ve çerçeve
         ctx.fill(x, y, x + w, y + h, cardBg);
         ctx.renderOutline(x, y, w, h, cardBorder);
 
+        // Sol: Kapak alanı
         int coverX = x + 12;
         int coverY = y + 10;
         int coverSize = 28;
         ctx.fill(coverX, coverY, coverX + coverSize, coverY + coverSize, coverBg);
         ctx.drawCenteredString(mc.font, "♪", coverX + coverSize / 2, coverY + 10, textMain);
 
+        // Sağ üst: Ekolayzır çubukları
         int eqX = x + w - 34;
         int eqY = y + 14;
         int[] heights = {5, 10, 14, 8, 13, 7, 11};
@@ -90,13 +96,18 @@ public class SpotifyHudOverlay implements IGuiOverlay {
             ctx.fill(bx, by, bx + 2, by + barH, barColor);
         }
 
+        // Şarkı başlığı ve sağdan sola kayan sanatçı adı
         int textX = coverX + coverSize + 10;
         int maxTextW = Math.max(48, eqX - textX - 8);
-        String title = mc.font.plainSubstrByWidth(s.title, maxTextW);
-        String artist = mc.font.plainSubstrByWidth(s.artist, maxTextW);
-        ctx.drawString(mc.font, title, textX, y + 11, textMain, false);
-        ctx.drawString(mc.font, artist, textX, y + 23, textSub, false);
+        String safeTitle = s.title != null ? s.title : "Şarkı Bekleniyor";
+        String safeArtist = s.artist != null ? s.artist : "Spotify";
 
+        String titleTrimmed = mc.font.plainSubstrByWidth(safeTitle, maxTextW);
+        ctx.drawString(mc.font, titleTrimmed, textX, y + 11, textMain, false);
+
+        drawScrollingArtist(ctx, mc.font, safeArtist, textX, y + 23, maxTextW, textSub);
+
+        // İlerleme çubuğu
         int barX = x + 12;
         int barY = y + 46;
         int barW = w - 24;
@@ -108,6 +119,7 @@ public class SpotifyHudOverlay implements IGuiOverlay {
             ctx.fill(barX, barY, barX + filledW, barY + barH, trackFill);
         }
 
+        // Alt kontrol simgeleri
         int ctrlY = y + 62;
         int centerX = x + w / 2;
         ctx.drawCenteredString(mc.font, "⏮", centerX - 38, ctrlY, textMain);
@@ -116,5 +128,30 @@ public class SpotifyHudOverlay implements IGuiOverlay {
         ctx.drawCenteredString(mc.font, "◎", x + w - 20, ctrlY, textSub);
 
         RenderSystem.disableBlend();
+    }
+
+    private static void drawScrollingArtist(GuiGraphics ctx, Font font, String artist, int x, int y, int maxWidth, int color) {
+        int textW = font.width(artist);
+        if (textW <= maxWidth) {
+            ctx.drawString(font, artist, x, y, color, false);
+            return;
+        }
+
+        String gap = "    •    ";
+        String loopText = artist + gap;
+        int loopW = font.width(loopText);
+        if (loopW <= 0) {
+            ctx.drawString(font, artist, x, y, color, false);
+            return;
+        }
+
+        // Saniyede ~22 piksel sağdan sola kayma
+        double elapsedSec = (System.nanoTime() % 1_000_000_000_000L) / 1_000_000_000.0;
+        int offset = (int) ((elapsedSec * 22.0) % loopW);
+
+        ctx.enableScissor(x, y - 1, x + maxWidth, y + font.lineHeight + 1);
+        ctx.drawString(font, loopText, x - offset, y, color, false);
+        ctx.drawString(font, loopText, x - offset + loopW, y, color, false);
+        ctx.disableScissor();
     }
 }
