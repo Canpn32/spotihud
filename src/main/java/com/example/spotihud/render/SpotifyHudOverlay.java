@@ -6,7 +6,7 @@ import com.example.spotihud.spotify.TrackState;
 import com.example.spotihud.widget.HudWidget;
 import com.example.spotihud.widget.WidgetManager;
 import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.Font;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraftforge.client.gui.overlay.ForgeGui;
