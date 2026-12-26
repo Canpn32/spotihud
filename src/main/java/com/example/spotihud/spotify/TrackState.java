@@ -1,14 +1,13 @@
-package com.example.spotihud.spotify;
-
-public class TrackState {
-    public String title = "";
-    public String artist = "";
-    public boolean isPlaying = false;
-    public long progressMs = 0L;
-    public long durationMs = 0L;
-    public long lastUpdateNs = System.nanoTime();
-
-    public int dominantRgb = 0x5C1A24;
-    public int accentRgb = 0xD97706;
-    public int panelRgb = 0x161114;
+public float getSmoothProgress() {
+    if (durationMs <= 0L) {
+        return 0.0f;
+    }
+    float ratio = (float) positionMs / (float) durationMs;
+    if (ratio < 0.0f) {
+        return 0.0f;
+    }
+    if (ratio > 1.0f) {
+        return 1.0f;
+    }
+    return ratio;
 }
