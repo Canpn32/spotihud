@@ -31,13 +31,7 @@ public class HudTheme {
     public static ClockStyle clockStyle = ClockStyle.ANALOG;
 
     public static void setOpacity(float value) {
-        if (value < 0.10f) {
-            opacity = 0.10f;
-        } else if (value > 1.0f) {
-            opacity = 1.0f;
-        } else {
-            opacity = value;
-        }
+        opacity = clampFloat(value, 0.10f, 1.0f);
     }
 
     public static void cycleManualColor() {
@@ -69,8 +63,56 @@ public class HudTheme {
         return 0x101116;
     }
 
+    public static int panelBackground() {
+        return withAlpha(0x101116, opacity);
+    }
+
+    public static int panelBorder() {
+        return withAlpha(accentColor(), Math.min(1.0f, opacity + 0.14f));
+    }
+
+    public static int primaryText() {
+        return withAlpha(0xFFFFFF, Math.min(1.0f, opacity + 0.18f));
+    }
+
+    public static int secondaryText() {
+        return withAlpha(0xB4B4BE, Math.min(1.0f, opacity + 0.12f));
+    }
+
+    public static int accentColor() {
+        return withAlpha(manualAccentRgb, Math.min(1.0f, opacity + 0.20f));
+    }
+
+    public static int argb(int a, int r, int g, int b) {
+        int ca = clamp(a, 0, 255);
+        int cr = clamp(r, 0, 255);
+        int cg = clamp(g, 0, 255);
+        int cb = clamp(b, 0, 255);
+        return (ca << 24) | (cr << 16) | (cg << 8) | cb;
+    }
+
+    public static int clamp(int value, int min, int max) {
+        if (value < min) {
+            return min;
+        }
+        if (value > max) {
+            return max;
+        }
+        return value;
+    }
+
+    public static float clampFloat(float value, float min, float max) {
+        if (value < min) {
+            return min;
+        }
+        if (value > max) {
+            return max;
+        }
+        return value;
+    }
+
     public static int withAlpha(int rgb, float alpha) {
-        float clamped = Math.max(0.0f, Math.min(1.0f, alpha));
+        float clamped = clampFloat(alpha, 0.0f, 1.0f);
         int a = Math.round(clamped * 255.0f) & 0xFF;
         return (a << 24) | (rgb & 0x00FFFFFF);
     }
