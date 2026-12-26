@@ -8,6 +8,7 @@ public class HudTheme {
     }
 
     public enum ClockStyle {
+        RING_DIGITAL,
         DIGITAL,
         ANALOG,
         COMPACT
@@ -28,7 +29,7 @@ public class HudTheme {
     public static int manualIndex = 0;
     public static int manualAccentRgb = MANUAL_PALETTE[0];
     public static WidgetShape widgetShape = WidgetShape.ROUNDED;
-    public static ClockStyle clockStyle = ClockStyle.ANALOG;
+    public static ClockStyle clockStyle = ClockStyle.RING_DIGITAL;
 
     public static void setOpacity(float value) {
         opacity = clampFloat(value, 0.10f, 1.0f);
