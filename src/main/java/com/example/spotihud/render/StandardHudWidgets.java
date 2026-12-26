@@ -9,15 +9,18 @@ import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.multiplayer.PlayerInfo;
 
 public class StandardHudWidgets {
-    private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("HH:mm");
+    private static final DateTimeFormatter HM_FMT = DateTimeFormatter.ofPattern("HH:mm");
+    private static final DateTimeFormatter HMS_FMT = DateTimeFormatter.ofPattern("HH:mm:ss");
 
     public enum Kind {
         FPS,
         CLOCK,
         MINI,
         DAYTIME,
+        PING,
         UNKNOWN
     }
 
@@ -56,6 +59,9 @@ public class StandardHudWidgets {
         if (raw.contains("day") || raw.contains("gün") || raw.contains("gun")) {
             return Kind.DAYTIME;
         }
+        if (raw.contains("ping") || raw.contains("ms")) {
+            return Kind.PING;
+        }
         return Kind.UNKNOWN;
     }
 
@@ -78,17 +84,22 @@ public class StandardHudWidgets {
         int height = Math.max(18, w.height);
 
         float alpha = HudTheme.opacity;
-        int bgColor = HudTheme.withAlpha(0x101116, alpha);
-        int borderColor = HudTheme.withAlpha(0x3A3D4A, Math.min(1.0f, alpha + 0.12f));
-        int labelColor = HudTheme.withAlpha(0xA6ABB8, Math.min(1.0f, alpha + 0.12f));
+        int trackPanel = state != null ? state.panelRgb : 0x101116;
+        int trackAccent = state != null ? state.accentRgb : 0x38BDF8;
+
+        int panelBase = HudTheme.resolvePanelRgb(trackPanel);
+        int accentBase = HudTheme.resolveAccentRgb(trackAccent);
+
+        int bgColor = HudTheme.withAlpha(panelBase, alpha);
+        int borderColor = HudTheme.withAlpha(accentBase, Math.min(1.0f, alpha + 0.14f));
+        int labelColor = HudTheme.withAlpha(0xC4C9D4, Math.min(1.0f, alpha + 0.12f));
         int valueColor = HudTheme.withAlpha(0xFFFFFF, Math.min(1.0f, alpha + 0.18f));
-        int accentColor = HudTheme.withAlpha(0x4ADE80, Math.min(1.0f, alpha + 0.18f));
+        int accentColor = HudTheme.withAlpha(accentBase, Math.min(1.0f, alpha + 0.20f));
 
         RenderSystem.enableBlend();
-        ctx.fill(x, y, x + width, y + height, bgColor);
-        ctx.renderOutline(x, y, width, height, borderColor);
+        drawContainer(ctx, x, y, width, height, HudTheme.widgetShape, bgColor, borderColor);
 
-        int padX = Math.max(5, width / 14);
+        int padX = Math.max(6, width / 12);
         int textY = y + Math.max(2, (height - mc.font.lineHeight) / 2);
 
         switch (kind) {
@@ -98,19 +109,14 @@ public class StandardHudWidgets {
                 int rightW = mc.font.width(fpsText);
                 ctx.drawString(mc.font, fpsText, x + width - padX - rightW, textY, accentColor, false);
             }
-            case CLOCK -> {
-                ctx.drawString(mc.font, "SAAT", x + padX, textY, labelColor, false);
-                String now = LocalTime.now().format(TIME_FMT);
-                int rightW = mc.font.width(now);
-                ctx.drawString(mc.font, now, x + width - padX - rightW, textY, valueColor, false);
-            }
+            case CLOCK -> renderClockWidget(mc, ctx, x, y, width, height, valueColor, labelColor, accentColor);
             case MINI -> {
                 String icon = (state != null && state.isPlaying) ? "▶ " : "⏸ ";
                 String title = (state != null && state.title != null && !state.title.isBlank())
                         ? state.title
                         : "Müzik";
                 String clipped = mc.font.plainSubstrByWidth(icon + title, Math.max(16, width - padX * 2));
-                ctx.drawString(mc.font, clipped, x + padX, textY, valueColor, false);
+                ctx.drawString(mc.font, clipped, x + padX, textY, accentColor, false);
             }
             case DAYTIME -> {
                 long dayTime = (mc.level != null) ? (mc.level.getDayTime() % 24000L) : 1000L;
@@ -119,11 +125,141 @@ public class StandardHudWidgets {
                 String clipped = mc.font.plainSubstrByWidth(text, Math.max(16, width - padX * 2));
                 ctx.drawString(mc.font, clipped, x + padX, textY, valueColor, false);
             }
+            case PING -> {
+                String pingLabel = resolvePingText(mc);
+                ctx.drawString(mc.font, "PING", x + padX, textY, labelColor, false);
+                int rightW = mc.font.width(pingLabel);
+                ctx.drawString(mc.font, pingLabel, x + width - padX - rightW, textY, accentColor, false);
+            }
             default -> {
             }
         }
 
         RenderSystem.disableBlend();
+    }
+
+    private static void renderClockWidget(
+            Minecraft mc,
+            GuiGraphics ctx,
+            int x,
+            int y,
+            int width,
+            int height,
+            int valueColor,
+            int labelColor,
+            int accentColor
+    ) {
+        LocalTime now = LocalTime.now();
+        HudTheme.ClockStyle style = HudTheme.clockStyle;
+
+        if (style == HudTheme.ClockStyle.ANALOG) {
+            int radius = Math.max(7, Math.min(height / 2 - 3, 14));
+            int cx = x + radius + 7;
+            int cy = y + height / 2;
+
+            // Kadran halkası ve 12-3-6-9 noktaları
+            ctx.renderOutline(cx - radius, cy - radius, radius * 2, radius * 2, accentColor);
+            ctx.fill(cx - 1, cy - radius + 1, cx + 1, cy - radius + 3, valueColor);
+            ctx.fill(cx + radius - 3, cy - 1, cx + radius - 1, cy + 1, valueColor);
+            ctx.fill(cx - 1, cy + radius - 3, cx + 1, cy + radius - 1, valueColor);
+            ctx.fill(cx - radius + 1, cy - 1, cx - radius + 3, cy + 1, valueColor);
+
+            // Akrep (saat) ve yelkovan (dakika) çizgileri
+            double hourAngle = Math.toRadians(((now.getHour() % 12) + now.getMinute() / 60.0) * 30.0 - 90.0);
+            double minAngle = Math.toRadians((now.getMinute() + now.getSecond() / 60.0) * 6.0 - 90.0);
+
+            int hx = cx + (int) Math.round(Math.cos(hourAngle) * (radius * 0.52));
+            int hy = cy + (int) Math.round(Math.sin(hourAngle) * (radius * 0.52));
+            int mx = cx + (int) Math.round(Math.cos(minAngle) * (radius * 0.78));
+            int my = cy + (int) Math.round(Math.sin(minAngle) * (radius * 0.78));
+
+            drawPixelLine(ctx, cx, cy, hx, hy, valueColor);
+            drawPixelLine(ctx, cx, cy, mx, my, accentColor);
+            ctx.fill(cx - 1, cy - 1, cx + 1, cy + 1, valueColor);
+
+            String timeStr = now.format(HM_FMT);
+            int textX = cx + radius + 7;
+            int maxW = Math.max(12, (x + width - 5) - textX);
+            String clipped = mc.font.plainSubstrByWidth(timeStr, maxW);
+            int ty = y + (height - mc.font.lineHeight) / 2;
+            ctx.drawString(mc.font, clipped, textX, ty, valueColor, false);
+        } else if (style == HudTheme.ClockStyle.DIGITAL) {
+            String timeStr = now.format(HMS_FMT);
+            String clipped = mc.font.plainSubstrByWidth(timeStr, Math.max(16, width - 12));
+            int tx = x + (width - mc.font.width(clipped)) / 2;
+            int ty = y + (height - mc.font.lineHeight) / 2;
+            ctx.drawString(mc.font, clipped, tx, ty, accentColor, false);
+        } else {
+            String timeStr = now.format(HM_FMT);
+            String clipped = mc.font.plainSubstrByWidth(timeStr, Math.max(16, width - 10));
+            int tx = x + (width - mc.font.width(clipped)) / 2;
+            int ty = y + (height - mc.font.lineHeight) / 2;
+            ctx.drawString(mc.font, clipped, tx, ty, labelColor, false);
+        }
+    }
+
+    private static void drawPixelLine(GuiGraphics ctx, int x0, int y0, int x1, int y1, int color) {
+        int dx = Math.abs(x1 - x0);
+        int dy = Math.abs(y1 - y0);
+        int sx = x0 < x1 ? 1 : -1;
+        int sy = y0 < y1 ? 1 : -1;
+        int err = dx - dy;
+
+        while (true) {
+            ctx.fill(x0, y0, x0 + 1, y0 + 1, color);
+            if (x0 == x1 && y0 == y1) {
+                break;
+            }
+            int e2 = 2 * err;
+            if (e2 > -dy) {
+                err -= dy;
+                x0 += sx;
+            }
+            if (e2 < dx) {
+                err += dx;
+                y0 += sy;
+            }
+        }
+    }
+
+    private static void drawContainer(
+            GuiGraphics ctx,
+            int x,
+            int y,
+            int width,
+            int height,
+            HudTheme.WidgetShape shape,
+            int bgColor,
+            int borderColor
+    ) {
+        if (shape == HudTheme.WidgetShape.PILL) {
+            int inset = Math.min(3, height / 5);
+            ctx.fill(x + inset, y, x + width - inset, y + height, bgColor);
+            ctx.fill(x, y + inset, x + inset, y + height - inset, bgColor);
+            ctx.fill(x + width - inset, y + inset, x + width, y + height - inset, bgColor);
+            ctx.renderOutline(x + inset, y, width - inset * 2, height, borderColor);
+        } else if (shape == HudTheme.WidgetShape.ROUNDED) {
+            ctx.fill(x + 1, y, x + width - 1, y + height, bgColor);
+            ctx.fill(x, y + 1, x + 1, y + height - 1, bgColor);
+            ctx.fill(x + width - 1, y + 1, x + width, y + height - 1, bgColor);
+            ctx.renderOutline(x + 1, y, width - 2, height, borderColor);
+        } else {
+            ctx.fill(x, y, x + width, y + height, bgColor);
+            ctx.renderOutline(x, y, width, height, borderColor);
+        }
+    }
+
+    private static String resolvePingText(Minecraft mc) {
+        if (mc.isLocalServer() || mc.getCurrentServer() == null) {
+            return "SP";
+        }
+        if (mc.player != null && mc.getConnection() != null) {
+            PlayerInfo info = mc.getConnection().getPlayerInfo(mc.player.getUUID());
+            if (info != null && info.getLatency() > 0) {
+                return info.getLatency() + "ms";
+            }
+        }
+        return "--ms";
     }
 
     private static String getPhaseLabel(long dayTime) {
