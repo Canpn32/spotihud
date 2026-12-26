@@ -309,3 +309,74 @@ public class StandardHudWidgets {
         if (shape == HudTheme.WidgetShape.PILL) {
             int inset = Math.min(3, height / 5);
             ctx.fill(x + inset, y, x + width - inset, y + height, bgColor);
+            ctx.fill(x, y + inset, x + inset, y + height - inset, bgColor);
+            ctx.fill(x + width - inset, y + inset, x + width, y + height - inset, bgColor);
+            ctx.renderOutline(x + inset, y, width - inset * 2, height, borderColor);
+        } else if (shape == HudTheme.WidgetShape.ROUNDED) {
+            ctx.fill(x + 1, y, x + width - 1, y + height, bgColor);
+            ctx.fill(x, y + 1, x + 1, y + height - 1, bgColor);
+            ctx.fill(x + width - 1, y + 1, x + width, y + height - 1, bgColor);
+            ctx.renderOutline(x + 1, y, width - 2, height, borderColor);
+        } else {
+            ctx.fill(x, y, x + width, y + height, bgColor);
+            ctx.renderOutline(x, y, width, height, borderColor);
+        }
+    }
+
+    private static String resolvePingText(Minecraft mc) {
+        if (mc.isLocalServer() || mc.getCurrentServer() == null) {
+            return "SP";
+        }
+        if (mc.player != null && mc.getConnection() != null) {
+            PlayerInfo info = mc.getConnection().getPlayerInfo(mc.player.getUUID());
+            if (info != null && info.getLatency() > 0) {
+                return info.getLatency() + "ms";
+            }
+        }
+        return "--ms";
+    }
+
+    private static int resolveSignalBars(Minecraft mc) {
+        if (mc.isLocalServer() || mc.getCurrentServer() == null) {
+            return 4;
+        }
+        if (mc.player != null && mc.getConnection() != null) {
+            PlayerInfo info = mc.getConnection().getPlayerInfo(mc.player.getUUID());
+            if (info != null && info.getLatency() > 0) {
+                int ms = info.getLatency();
+                if (ms < 60) return 4;
+                if (ms < 120) return 3;
+                if (ms < 220) return 2;
+                return 1;
+            }
+        }
+        return 2;
+    }
+
+    private static String getPhaseLabel(long dayTime) {
+        if (dayTime < 6000L) {
+            return "Sabah";
+        }
+        if (dayTime < 12000L) {
+            return "Öğle";
+        }
+        if (dayTime < 13800L) {
+            return "Akşam";
+        }
+        return "Gece";
+    }
+
+    private static int getPhaseColor(long dayTime, float alpha) {
+        int rgb;
+        if (dayTime < 6000L) {
+            rgb = 0x38BDF8;
+        } else if (dayTime < 12000L) {
+            rgb = 0xFACC15;
+        } else if (dayTime < 13800L) {
+            rgb = 0xFB923C;
+        } else {
+            rgb = 0x818CF8;
+        }
+        return HudTheme.withAlpha(rgb, Math.min(1.0f, alpha + 0.20f));
+    }
+}
