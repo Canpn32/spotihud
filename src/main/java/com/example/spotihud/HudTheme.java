@@ -1,67 +1,77 @@
 package com.example.spotihud;
 
-public final class HudTheme {
+public class HudTheme {
+    public enum WidgetShape {
+        RECT,
+        ROUNDED,
+        PILL
+    }
+
+    public enum ClockStyle {
+        DIGITAL,
+        ANALOG,
+        COMPACT
+    }
+
+    private static final int[] MANUAL_PALETTE = {
+            0x38BDF8, // Buz mavisi
+            0x4ADE80, // Canlı yeşil
+            0xF472B6, // Pembe
+            0xFBBF24, // Altın sarısı
+            0xA78BFA, // Mor
+            0xFB7185, // Mercan
+            0xFFFFFF  // Saf beyaz
+    };
+
     public static float opacity = 0.85f;
     public static boolean followTrackTheme = true;
-
-    private HudTheme() {}
+    public static int manualIndex = 0;
+    public static int manualAccentRgb = MANUAL_PALETTE[0];
+    public static WidgetShape widgetShape = WidgetShape.ROUNDED;
+    public static ClockStyle clockStyle = ClockStyle.ANALOG;
 
     public static void setOpacity(float value) {
-        opacity = clampFloat(value, 0.10f, 1.0f);
+        if (value < 0.10f) {
+            opacity = 0.10f;
+        } else if (value > 1.0f) {
+            opacity = 1.0f;
+        } else {
+            opacity = value;
+        }
+    }
+
+    public static void cycleManualColor() {
+        manualIndex = (manualIndex + 1) % MANUAL_PALETTE.length;
+        manualAccentRgb = MANUAL_PALETTE[manualIndex];
+    }
+
+    public static void cycleShape() {
+        WidgetShape[] values = WidgetShape.values();
+        widgetShape = values[(widgetShape.ordinal() + 1) % values.length];
+    }
+
+    public static void cycleClockStyle() {
+        ClockStyle[] values = ClockStyle.values();
+        clockStyle = values[(clockStyle.ordinal() + 1) % values.length];
+    }
+
+    public static int resolveAccentRgb(int trackAccentRgb) {
+        if (followTrackTheme && trackAccentRgb != 0) {
+            return trackAccentRgb;
+        }
+        return manualAccentRgb;
+    }
+
+    public static int resolvePanelRgb(int trackPanelRgb) {
+        if (followTrackTheme && trackPanelRgb != 0) {
+            return trackPanelRgb;
+        }
+        return 0x101116;
     }
 
     public static int withAlpha(int rgb, float alpha) {
-        int a = Math.round(clampFloat(alpha, 0.0f, 1.0f) * 255.0f);
-        return ((a & 0xFF) << 24) | (rgb & 0x00FFFFFF);
-    }
-
-    public static int argb(int alpha, int red, int green, int blue) {
-        return ((clamp(alpha, 0, 255) & 0xFF) << 24)
-                | ((clamp(red, 0, 255) & 0xFF) << 16)
-                | ((clamp(green, 0, 255) & 0xFF) << 8)
-                | (clamp(blue, 0, 255) & 0xFF);
-    }
-
-    public static int panelBackground() {
-        return argb(195, 16, 18, 24);
-    }
-
-    public static int panelBorder() {
-        return argb(220, 46, 52, 66);
-    }
-
-    public static int accentColor() {
-        return argb(255, 30, 215, 96);
-    }
-
-    public static int primaryText() {
-        return argb(255, 242, 245, 250);
-    }
-
-    public static int secondaryText() {
-        return argb(220, 175, 184, 200);
-    }
-
-    public static int lerpColor(int colorA, int colorB, float t) {
-        float clamped = clampFloat(t, 0.0f, 1.0f);
-        int aA = (colorA >>> 24) & 0xFF, aB = (colorB >>> 24) & 0xFF;
-        int rA = (colorA >>> 16) & 0xFF, rB = (colorB >>> 16) & 0xFF;
-        int gA = (colorA >>> 8) & 0xFF,  gB = (colorB >>> 8) & 0xFF;
-        int bA = colorA & 0xFF,         bB = colorB & 0xFF;
-
-        return argb(
-                Math.round(aA + (aB - aA) * clamped),
-                Math.round(rA + (rB - rA) * clamped),
-                Math.round(gA + (gB - gA) * clamped),
-                Math.round(bA + (bB - bA) * clamped)
-        );
-    }
-
-    public static int clamp(int val, int min, int max) {
-        return Math.max(min, Math.min(max, val));
-    }
-
-    public static float clampFloat(float val, float min, float max) {
-        return Math.max(min, Math.min(max, val));
+        float clamped = Math.max(0.0f, Math.min(1.0f, alpha));
+        int a = Math.round(clamped * 255.0f) & 0xFF;
+        return (a << 24) | (rgb & 0x00FFFFFF);
     }
 }
