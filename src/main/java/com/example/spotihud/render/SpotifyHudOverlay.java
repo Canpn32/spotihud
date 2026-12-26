@@ -6,8 +6,8 @@ import com.example.spotihud.spotify.TrackState;
 import com.example.spotihud.widget.HudWidget;
 import com.example.spotihud.widget.WidgetManager;
 import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraftforge.client.gui.overlay.ForgeGui;
 import net.minecraftforge.client.gui.overlay.IGuiOverlay;
@@ -25,6 +25,13 @@ public class SpotifyHudOverlay implements IGuiOverlay {
         this.widgetManager = widgetManager;
     }
 
+    private static boolean isSpotifyWidget(HudWidget w) {
+        if (w == null) return false;
+        String id = w.id != null ? w.id.toLowerCase() : "";
+        String title = w.title != null ? w.title.toLowerCase() : "";
+        return id.contains("spotify") || id.contains("music") || title.contains("spotify") || title.contains("müzik") || title.contains("music");
+    }
+
     @Override
     public void render(ForgeGui gui, GuiGraphics guiGraphics, float partialTick, int screenWidth, int screenHeight) {
         Minecraft mc = Minecraft.getInstance();
@@ -34,7 +41,9 @@ public class SpotifyHudOverlay implements IGuiOverlay {
         TrackState s = controller.getState();
         if (widgetManager != null && widgetManager.getWidgets() != null && !widgetManager.getWidgets().isEmpty()) {
             for (HudWidget w : widgetManager.getWidgets()) {
-                renderSingleWidget(mc, guiGraphics, w, s, s.getSmoothProgress());
+                if (isSpotifyWidget(w)) {
+                    renderSingleWidget(mc, guiGraphics, w, s, s.getSmoothProgress());
+                }
             }
         } else {
             renderCard(guiGraphics, mc, s, 12, 12, 240, 88, s.getSmoothProgress());
@@ -46,7 +55,7 @@ public class SpotifyHudOverlay implements IGuiOverlay {
             return;
         }
         int drawW = Math.max(160, w.width);
-        int drawH = Math.max(68, w.height);
+        int drawH = Math.max(72, w.height);
         renderCard(ctx, mc, s, w.x, w.y, drawW, drawH, progress);
     }
 
@@ -70,7 +79,6 @@ public class SpotifyHudOverlay implements IGuiOverlay {
 
         RenderSystem.enableBlend();
 
-        // Ana kart gövdesi ve çerçeve
         ctx.fill(x, y, x + w, y + h, cardBg);
         ctx.renderOutline(x, y, w, h, cardBorder);
 
@@ -81,7 +89,7 @@ public class SpotifyHudOverlay implements IGuiOverlay {
         ctx.fill(coverX, coverY, coverX + coverSize, coverY + coverSize, coverBg);
         ctx.drawCenteredString(mc.font, "♪", coverX + coverSize / 2, coverY + 10, textMain);
 
-        // Sağ üst: Ekolayzır çubukları
+        // Sağ üst: Ekolayzır
         int eqX = x + w - 34;
         int eqY = y + 14;
         int[] heights = {5, 10, 14, 8, 13, 7, 11};
@@ -96,20 +104,18 @@ public class SpotifyHudOverlay implements IGuiOverlay {
             ctx.fill(bx, by, bx + 2, by + barH, barColor);
         }
 
-        // Şarkı başlığı ve sağdan sola kayan sanatçı adı
+        // Başlık ve kayan sanatçı adı
         int textX = coverX + coverSize + 10;
         int maxTextW = Math.max(48, eqX - textX - 8);
         String safeTitle = s.title != null ? s.title : "Şarkı Bekleniyor";
         String safeArtist = s.artist != null ? s.artist : "Spotify";
 
-        String titleTrimmed = mc.font.plainSubstrByWidth(safeTitle, maxTextW);
-        ctx.drawString(mc.font, titleTrimmed, textX, y + 11, textMain, false);
-
+        ctx.drawString(mc.font, mc.font.plainSubstrByWidth(safeTitle, maxTextW), textX, y + 11, textMain, false);
         drawScrollingArtist(ctx, mc.font, safeArtist, textX, y + 23, maxTextW, textSub);
 
         // İlerleme çubuğu
         int barX = x + 12;
-        int barY = y + 46;
+        int barY = y + h - 34;
         int barW = w - 24;
         int barH = 4;
         ctx.fill(barX, barY, barX + barW, barY + barH, trackBg);
@@ -119,8 +125,8 @@ public class SpotifyHudOverlay implements IGuiOverlay {
             ctx.fill(barX, barY, barX + filledW, barY + barH, trackFill);
         }
 
-        // Alt kontrol simgeleri
-        int ctrlY = y + 62;
+        // Kontrol simgeleri (kart içinde, biraz daha yukarıda)
+        int ctrlY = y + h - 22;
         int centerX = x + w / 2;
         ctx.drawCenteredString(mc.font, "⏮", centerX - 38, ctrlY, textMain);
         ctx.drawCenteredString(mc.font, s.isPlaying ? "⏸" : "▶", centerX, ctrlY, textMain);
@@ -136,7 +142,6 @@ public class SpotifyHudOverlay implements IGuiOverlay {
             ctx.drawString(font, artist, x, y, color, false);
             return;
         }
-
         String gap = "    •    ";
         String loopText = artist + gap;
         int loopW = font.width(loopText);
@@ -144,8 +149,6 @@ public class SpotifyHudOverlay implements IGuiOverlay {
             ctx.drawString(font, artist, x, y, color, false);
             return;
         }
-
-        // Saniyede ~22 piksel sağdan sola kayma
         double elapsedSec = (System.nanoTime() % 1_000_000_000_000L) / 1_000_000_000.0;
         int offset = (int) ((elapsedSec * 22.0) % loopW);
 
