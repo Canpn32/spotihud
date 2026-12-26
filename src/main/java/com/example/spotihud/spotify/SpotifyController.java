@@ -27,7 +27,6 @@ public class SpotifyController {
     }
 
     public void setAccessToken(String token) {
-        // Token gerekmez
     }
 
     private void pollLocalMedia() {
@@ -38,7 +37,6 @@ public class SpotifyController {
             }
 
             String lower = windowTitle.toLowerCase();
-            // Minecraft ve Forge pencerelerini medya başlığı olarak alma
             if (lower.contains("minecraft") || lower.contains("forge") || lower.contains("optifine")) {
                 return;
             }
@@ -68,6 +66,7 @@ public class SpotifyController {
                 state.artist = "Yerel Medya";
             }
 
+            CoverColorExtractor.applyColorsForTrack(state, state.title, state.artist);
             state.isPlaying = true;
             state.lastUpdateNs = System.nanoTime();
         } catch (Throwable ignored) {
