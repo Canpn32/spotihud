@@ -1,5 +1,6 @@
 package com.example.spotihud.render;
 
+import com.example.spotihud.HudTheme;
 import com.example.spotihud.spotify.SpotifyController;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -16,39 +17,59 @@ public class SpotifyWidgetScreen extends Screen {
 
     @Override
     protected void init() {
-        int centerX = this.width / 2;
-        int centerY = this.height / 2;
+        int cardW = 220;
+        int cardH = 88;
+        int cardX = (this.width - cardW) / 2;
+        int cardY = (this.height - cardH) / 2 - 14;
+        int btnY = cardY + cardH + 12;
 
-        this.addRenderableWidget(Button.builder(Component.literal("\u25C0 Onceki"), b -> controller.previousTrack())
-                .bounds(centerX - 108, centerY, 68, 20).build());
+        this.addRenderableWidget(Button.builder(
+                Component.literal("⏮"),
+                b -> controller.previousTrack()
+        ).bounds(cardX + 24, btnY, 28, 20).build());
 
-        String playLabel = controller.getState().isPlaying ? "\u275A\u275A Duraklat" : "\u25B6 Cal";
-        this.addRenderableWidget(Button.builder(Component.literal(playLabel), b ->
-                controller.togglePlayPause().thenRun(() -> {
-                    if (this.minecraft != null) {
-                        this.minecraft.execute(() -> b.setMessage(
-                                Component.literal(controller.getState().isPlaying ? "\u275A\u275A Duraklat" : "\u25B6 Cal")));
+        this.addRenderableWidget(Button.builder(
+                Component.literal(controller.getState().isPlaying ? "⏸" : "▶"),
+                b -> {
+                    controller.togglePlayPause();
+                    b.setMessage(Component.literal(controller.getState().isPlaying ? "⏸" : "▶"));
+                }
+        ).bounds(cardX + 56, btnY, 34, 20).build());
+
+        this.addRenderableWidget(Button.builder(
+                Component.literal("⏭"),
+                b -> controller.nextTrack()
+        ).bounds(cardX + 94, btnY, 28, 20).build());
+
+        this.addRenderableWidget(Button.builder(
+                Component.literal("Opaklık: " + Math.round(HudTheme.opacity * 100) + "%"),
+                b -> {
+                    float next = HudTheme.opacity - 0.10f;
+                    if (next < 0.10f) {
+                        next = 1.0f;
                     }
-                })
-        ).bounds(centerX - 34, centerY, 68, 20).build());
+                    HudTheme.setOpacity(next);
+                    b.setMessage(Component.literal("Opaklık: " + Math.round(HudTheme.opacity * 100) + "%"));
+                }
+        ).bounds(cardX, btnY + 24, 106, 20).build());
 
-        this.addRenderableWidget(Button.builder(Component.literal("Sonraki \u25B6"), b -> controller.nextTrack())
-                .bounds(centerX + 40, centerY, 68, 20).build());
+        this.addRenderableWidget(Button.builder(
+                Component.literal("Tema: " + (HudTheme.followTrackTheme ? "Şarkı" : "Sabit")),
+                b -> {
+                    HudTheme.followTrackTheme = !HudTheme.followTrackTheme;
+                    b.setMessage(Component.literal("Tema: " + (HudTheme.followTrackTheme ? "Şarkı" : "Sabit")));
+                }
+        ).bounds(cardX + 114, btnY + 24, 106, 20).build());
     }
 
     @Override
     public void render(GuiGraphics ctx, int mouseX, int mouseY, float partialTick) {
-        int panelW = 240;
-        int panelH = 86;
-        int x = (this.width - panelW) / 2;
-        int y = (this.height - panelH) / 2 - 22;
-
-        ctx.fill(x, y, x + panelW, y + panelH, 0xCC101215);
-        ctx.renderOutline(x, y, panelW, panelH, 0x551DB954);
-
-        ctx.drawCenteredString(this.font, controller.getState().title, this.width / 2, y + 12, 0xFFFFFF);
-        ctx.drawCenteredString(this.font, controller.getState().artist, this.width / 2, y + 25, 0xB8B8C2);
-
+        this.renderBackground(ctx);
+        int cardW = 220;
+        int cardH = 88;
+        int cardX = (this.width - cardW) / 2;
+        int cardY = (this.height - cardH) / 2 - 14;
+        SpotifyHudOverlay.renderCard(ctx, this.minecraft, controller.getState(), cardX, cardY, cardW, cardH);
         super.render(ctx, mouseX, mouseY, partialTick);
     }
 
