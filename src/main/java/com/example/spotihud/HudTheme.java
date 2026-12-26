@@ -1,7 +1,19 @@
 package com.example.spotihud;
 
 public final class HudTheme {
+    public static float opacity = 0.85f;
+    public static boolean followTrackTheme = true;
+
     private HudTheme() {}
+
+    public static void setOpacity(float value) {
+        opacity = clampFloat(value, 0.10f, 1.0f);
+    }
+
+    public static int withAlpha(int rgb, float alpha) {
+        int a = Math.round(clampFloat(alpha, 0.0f, 1.0f) * 255.0f);
+        return ((a & 0xFF) << 24) | (rgb & 0x00FFFFFF);
+    }
 
     public static int argb(int alpha, int red, int green, int blue) {
         return ((clamp(alpha, 0, 255) & 0xFF) << 24)
