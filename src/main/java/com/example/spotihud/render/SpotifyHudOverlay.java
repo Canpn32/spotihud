@@ -46,14 +46,15 @@ public class SpotifyHudOverlay implements IGuiOverlay {
         }
 
         TrackState s = controller.getState();
+        float progress = s.getSmoothProgress();
         if (widgetManager != null && widgetManager.getWidgets() != null && !widgetManager.getWidgets().isEmpty()) {
             for (HudWidget w : widgetManager.getWidgets()) {
                 if (isSpotifyWidget(w)) {
-                    renderSingleWidget(mc, guiGraphics, w, s, s.getSmoothProgress());
+                    renderSingleWidget(mc, guiGraphics, w, s, progress);
                 }
             }
         } else {
-            renderCard(guiGraphics, mc, s, 12, 12, 240, 88, s.getSmoothProgress());
+            renderCard(guiGraphics, mc, s, 12, 12, 240, 88, progress);
         }
     }
 
@@ -86,7 +87,6 @@ public class SpotifyHudOverlay implements IGuiOverlay {
 
         RenderSystem.enableBlend();
 
-        // Kart arka planı (sprite varsa doku ile, yoksa düz renk ile)
         drawCardBackground(mc, ctx, x, y, w, h, cardBg);
         ctx.renderOutline(x, y, w, h, cardBorder);
 
@@ -130,11 +130,20 @@ public class SpotifyHudOverlay implements IGuiOverlay {
         ctx.drawCenteredString(mc.font, "⏭", centerX + 38, ctrlY, textMain);
         ctx.drawCenteredString(mc.font, "◎", x + w - 20, ctrlY, textSub);
 
-        // İlerleme çubuğu
+        // Süre göstergesi ve ilerleme çubuğu
         int barX = x + 12;
         int barY = y + h - 10;
         int barW = w - 24;
         int barH = 4;
+
+        String timeText = s.getFormattedTime();
+        if (!timeText.isEmpty()) {
+            int timeW = mc.font.width(timeText);
+            int timeX = x + w - 12 - timeW;
+            int timeY = barY - mc.font.lineHeight - 1;
+            ctx.drawString(mc.font, timeText, timeX, timeY, textSub, false);
+        }
+
         ctx.fill(barX, barY, barX + barW, barY + barH, trackBg);
         float clampedProgress = Math.max(0.0f, Math.min(1.0f, progress));
         int filledW = Math.round(barW * clampedProgress);
