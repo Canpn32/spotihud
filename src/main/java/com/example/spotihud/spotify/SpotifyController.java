@@ -19,7 +19,63 @@ public class SpotifyController {
             return;
         }
         pollingStarted = true;
-        state.lastUpdateNs = System.nanoTime();
+
+        Thread poller = new Thread(() -> {
+            String lastTitle = "";
+            while (true) {
+                try {
+                    String winTitle = readSpotifyWindowTitle();
+                    if (winTitle != null && !winTitle.isBlank() && !winTitle.equalsIgnoreCase("Spotify")) {
+                        String parsedTitle = winTitle;
+                        String parsedArtist = "Spotify";
+
+                        if (winTitle.contains(" - ")) {
+                            String[] parts = winTitle.split(" - ", 2);
+                            parsedTitle = parts[1].trim();
+                            parsedArtist = parts[0].trim();
+                        }
+
+                        if (!parsedTitle.equals(lastTitle)) {
+                            lastTitle = parsedTitle;
+                            state.title = parsedTitle;
+                            state.artist = parsedArtist;
+                            state.positionMs = 0L;
+                            state.lastUpdateNs = System.nanoTime();
+                            CoverColorExtractor.applyColorsForTrack(state, state.title, state.artist);
+                        }
+                    }
+                    Thread.sleep(1500L);
+                } catch (InterruptedException ignored) {
+                    break;
+                } catch (Exception ignored) {
+                }
+            }
+        }, "SpotiHud-Poller");
+        poller.setDaemon(true);
+        poller.start();
+    }
+
+    private String readSpotifyWindowTitle() {
+        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        if (!os.contains("win")) {
+            return null;
+        }
+        try {
+            Process p = new ProcessBuilder(
+                    "powershell.exe",
+                    "-NoProfile",
+                    "-ExecutionPolicy",
+                    "Bypass",
+                    "-Command",
+                    "(Get-Process Spotify -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -ne '' } | Select-Object -First 1 -ExpandProperty MainWindowTitle)"
+            ).start();
+            try (var reader = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream()))) {
+                String line = reader.readLine();
+                return line != null ? line.trim() : null;
+            }
+        } catch (Exception ignored) {
+            return null;
+        }
     }
 
     public void togglePlayPause() {
