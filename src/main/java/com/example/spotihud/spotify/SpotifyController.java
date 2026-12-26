@@ -34,11 +34,12 @@ public class SpotifyController {
         try {
             String windowTitle = readActiveWindowTitle();
             if (windowTitle == null || windowTitle.isBlank()) {
-                state.isPlaying = false;
-                if (state.title == null || state.title.isBlank() || "Token Gerekli".equals(state.title)) {
-                    state.title = "Yerel Medya Bekleniyor";
-                    state.artist = "Muzik veya tarayici ac";
-                }
+                return;
+            }
+
+            String lower = windowTitle.toLowerCase();
+            // Minecraft ve Forge pencerelerini medya başlığı olarak alma
+            if (lower.contains("minecraft") || lower.contains("forge") || lower.contains("optifine")) {
                 return;
             }
 
@@ -50,6 +51,7 @@ public class SpotifyController {
             String cleaned = windowTitle
                     .replace(" - Spotify", "")
                     .replace(" - YouTube Music", "")
+                    .replace(" - YouTube", "")
                     .replace(" - Google Chrome", "")
                     .replace(" - Microsoft Edge", "")
                     .replace(" - Mozilla Firefox", "")
