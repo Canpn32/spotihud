@@ -1,20 +1,15 @@
 package com.example.spotihud.spotify;
 
 public class TrackState {
-    public String title = "Spotify Bagli Degil";
-    public String artist = "Calan parca yok";
+    public String title = "";
+    public String artist = "";
     public boolean isPlaying = false;
-    public long progressMs = 0;
-    public long durationMs = 1;
+    public long progressMs = 0L;
+    public long durationMs = 0L;
     public long lastUpdateNs = System.nanoTime();
 
-    public float getSmoothProgress() {
-        if (durationMs <= 0) return 0f;
-        long current = progressMs;
-        if (isPlaying) {
-            long elapsedMs = (System.nanoTime() - lastUpdateNs) / 1_000_000L;
-            current += Math.max(0L, elapsedMs);
-        }
-        return Math.min(1f, Math.max(0f, (float) current / (float) durationMs));
-    }
+    // Albüm/parça renk paleti (0xRRGGBB formatında)
+    public int dominantRgb = 0x5C1A24;
+    public int accentRgb = 0xD97706;
+    public int panelRgb = 0x161114;
 }
