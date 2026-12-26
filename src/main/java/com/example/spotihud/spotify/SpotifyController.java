@@ -1,5 +1,8 @@
 package com.example.spotihud.spotify;
 
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
 public class SpotifyController {
@@ -61,15 +64,20 @@ public class SpotifyController {
             return null;
         }
         try {
+            String cmd = "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; " +
+                    "(Get-Process Spotify -ErrorAction SilentlyContinue | " +
+                    "Where-Object { $_.MainWindowTitle -ne '' } | " +
+                    "Select-Object -First 1 -ExpandProperty MainWindowTitle)";
             Process p = new ProcessBuilder(
                     "powershell.exe",
                     "-NoProfile",
                     "-ExecutionPolicy",
                     "Bypass",
                     "-Command",
-                    "(Get-Process Spotify -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -ne '' } | Select-Object -First 1 -ExpandProperty MainWindowTitle)"
+                    cmd
             ).start();
-            try (var reader = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream()))) {
+            try (BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
                 String line = reader.readLine();
                 return line != null ? line.trim() : null;
             }
