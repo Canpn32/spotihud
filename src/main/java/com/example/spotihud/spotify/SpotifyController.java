@@ -1,5 +1,7 @@
 package com.example.spotihud.spotify;
 
+import com.sun.jna.Library;
+import com.sun.jna.Native;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -9,6 +11,12 @@ public class SpotifyController {
     private static final int VK_MEDIA_NEXT_TRACK = 0xB0;
     private static final int VK_MEDIA_PREV_TRACK = 0xB1;
     private static final int VK_MEDIA_PLAY_PAUSE = 0xB3;
+    private static final int KEYEVENTF_KEYUP = 0x0002;
+
+    private interface User32Media extends Library {
+        User32Media INSTANCE = Native.load("user32", User32Media.class);
+        void keybd_event(byte bVk, byte bScan, int dwFlags, int dwExtraInfo);
+    }
 
     private final TrackState state = new TrackState();
     private volatile boolean pollingStarted = false;
@@ -89,43 +97,33 @@ public class SpotifyController {
     public void togglePlayPause() {
         state.isPlaying = !state.isPlaying;
         state.lastUpdateNs = System.nanoTime();
-        sendWindowsMediaKey(VK_MEDIA_PLAY_PAUSE);
+        sendMediaKey(VK_MEDIA_PLAY_PAUSE);
     }
 
     public void nextTrack() {
         state.positionMs = 0L;
         state.lastUpdateNs = System.nanoTime();
         state.isPlaying = true;
-        sendWindowsMediaKey(VK_MEDIA_NEXT_TRACK);
+        sendMediaKey(VK_MEDIA_NEXT_TRACK);
     }
 
     public void previousTrack() {
         state.positionMs = 0L;
         state.lastUpdateNs = System.nanoTime();
         state.isPlaying = true;
-        sendWindowsMediaKey(VK_MEDIA_PREV_TRACK);
+        sendMediaKey(VK_MEDIA_PREV_TRACK);
     }
 
-    private void sendWindowsMediaKey(int vkCode) {
+    private void sendMediaKey(int vkCode) {
         String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
         if (!os.contains("win")) {
             return;
         }
-        String psScript =
-                "$sig = '[DllImport(\"user32.dll\")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);'; " +
-                "$tp = Add-Type -MemberDefinition $sig -Name 'WinMediaKey' -Namespace 'SpotiHud' -PassThru; " +
-                "$tp::keybd_event(" + vkCode + ", 0, 0, [UIntPtr]::Zero); " +
-                "$tp::keybd_event(" + vkCode + ", 0, 2, [UIntPtr]::Zero);";
-
-        Thread t = new Thread(() -> {
-            try {
-                new ProcessBuilder("powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", psScript)
-                        .redirectErrorStream(true)
-                        .start();
-            } catch (Exception ignored) {
-            }
-        }, "SpotiHud-MediaKey");
-        t.setDaemon(true);
-        t.start();
+        try {
+            byte bVk = (byte) (vkCode & 0xFF);
+            User32Media.INSTANCE.keybd_event(bVk, (byte) 0, 0, 0);
+            User32Media.INSTANCE.keybd_event(bVk, (byte) 0, KEYEVENTF_KEYUP, 0);
+        } catch (Throwable ignored) {
+        }
     }
 }
