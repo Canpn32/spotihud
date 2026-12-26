@@ -104,32 +104,76 @@ public class StandardHudWidgets {
 
         switch (kind) {
             case FPS -> {
-                ctx.drawString(mc.font, "FPS", x + padX, textY, labelColor, false);
-                String fpsText = String.valueOf(mc.getFps());
-                int rightW = mc.font.width(fpsText);
-                ctx.drawString(mc.font, fpsText, x + width - padX - rightW, textY, accentColor, false);
+                int fps = mc.getFps();
+                float ratio = Math.min(1.0f, Math.max(0.08f, fps / 144.0f));
+                int meterW = Math.max(12, Math.min(28, width / 4));
+                int meterH = Math.max(4, height - 10);
+                int meterX = x + padX;
+                int meterY = y + (height - meterH) / 2;
+
+                ctx.fill(meterX, meterY, meterX + meterW, meterY + meterH, HudTheme.withAlpha(0x282C38, alpha));
+                ctx.fill(meterX, meterY, meterX + Math.round(meterW * ratio), meterY + meterH, accentColor);
+
+                String fpsText = fps + " FPS";
+                int rightX = meterX + meterW + 6;
+                String clipped = mc.font.plainSubstrByWidth(fpsText, Math.max(12, (x + width - padX) - rightX));
+                ctx.drawString(mc.font, clipped, rightX, textY, valueColor, false);
             }
             case CLOCK -> renderClockWidget(mc, ctx, x, y, width, height, valueColor, labelColor, accentColor);
             case MINI -> {
-                String icon = (state != null && state.isPlaying) ? "▶ " : "⏸ ";
+                boolean playing = state != null && state.isPlaying;
+                int badgeColor = playing
+                        ? HudTheme.withAlpha(0x4ADE80, Math.min(1.0f, alpha + 0.20f))
+                        : HudTheme.withAlpha(0xFBBF24, Math.min(1.0f, alpha + 0.20f));
+                ctx.fill(x + padX, textY + 1, x + padX + 3, textY + mc.font.lineHeight - 1, badgeColor);
+
                 String title = (state != null && state.title != null && !state.title.isBlank())
                         ? state.title
                         : "Müzik";
-                String clipped = mc.font.plainSubstrByWidth(icon + title, Math.max(16, width - padX * 2));
-                ctx.drawString(mc.font, clipped, x + padX, textY, accentColor, false);
+                String label = (playing ? "▶ " : "⏸ ") + title;
+                int tx = x + padX + 7;
+                String clipped = mc.font.plainSubstrByWidth(label, Math.max(14, (x + width - padX) - tx));
+                ctx.drawString(mc.font, clipped, tx, textY, valueColor, false);
+
+                if (state != null) {
+                    float p = Math.max(0.0f, Math.min(1.0f, state.getSmoothProgress()));
+                    int lineY = y + height - 3;
+                    int lineW = Math.max(10, width - padX * 2);
+                    ctx.fill(x + padX, lineY, x + padX + lineW, lineY + 1, HudTheme.withAlpha(0x3A3F4E, alpha));
+                    ctx.fill(x + padX, lineY, x + padX + Math.round(lineW * p), lineY + 1, accentColor);
+                }
             }
             case DAYTIME -> {
                 long dayTime = (mc.level != null) ? (mc.level.getDayTime() % 24000L) : 1000L;
                 long dayNum = (mc.level != null) ? (mc.level.getDayTime() / 24000L + 1L) : 1L;
-                String text = "G" + dayNum + " · " + getPhaseLabel(dayTime);
-                String clipped = mc.font.plainSubstrByWidth(text, Math.max(16, width - padX * 2));
-                ctx.drawString(mc.font, clipped, x + padX, textY, valueColor, false);
+                String phase = getPhaseLabel(dayTime);
+                int sunColor = getPhaseColor(dayTime, alpha);
+
+                ctx.fill(x + padX, textY + 2, x + padX + 5, textY + 7, sunColor);
+                String text = "Gün " + dayNum + " · " + phase;
+                int tx = x + padX + 9;
+                String clipped = mc.font.plainSubstrByWidth(text, Math.max(16, (x + width - padX) - tx));
+                ctx.drawString(mc.font, clipped, tx, textY, valueColor, false);
             }
             case PING -> {
                 String pingLabel = resolvePingText(mc);
-                ctx.drawString(mc.font, "PING", x + padX, textY, labelColor, false);
-                int rightW = mc.font.width(pingLabel);
-                ctx.drawString(mc.font, pingLabel, x + width - padX - rightW, textY, accentColor, false);
+                int bars = resolveSignalBars(mc);
+
+                ctx.drawString(mc.font, pingLabel, x + padX, textY, valueColor, false);
+
+                int barW = 2;
+                int gap = 2;
+                int totalBarsW = 4 * barW + 3 * gap;
+                int bxStart = x + width - padX - totalBarsW;
+                int byBase = y + height - 5;
+                for (int i = 0; i < 4; i++) {
+                    int bh = 3 + i * 2;
+                    int bx = bxStart + i * (barW + gap);
+                    int c = (i < bars)
+                            ? accentColor
+                            : HudTheme.withAlpha(0x3A3F4E, alpha * 0.7f);
+                    ctx.fill(bx, byBase - bh, bx + barW, byBase, c);
+                }
             }
             default -> {
             }
@@ -152,19 +196,49 @@ public class StandardHudWidgets {
         LocalTime now = LocalTime.now();
         HudTheme.ClockStyle style = HudTheme.clockStyle;
 
+        if (style == HudTheme.ClockStyle.RING_DIGITAL) {
+            int radius = Math.max(10, Math.min(width, height) / 2 - 3);
+            int cx = x + radius + 6;
+            int cy = y + height / 2;
+
+            int activeSegments = Math.max(1, (int) Math.round((now.getSecond() / 60.0) * 60.0));
+            for (int i = 0; i < 60; i++) {
+                double angle = Math.toRadians(i * 6.0 - 90.0);
+                int sx = cx + (int) Math.round(Math.cos(angle) * radius);
+                int sy = cy + (int) Math.round(Math.sin(angle) * radius);
+                int segColor = (i < activeSegments)
+                        ? accentColor
+                        : HudTheme.withAlpha(0x3F4454, HudTheme.opacity * 0.65f);
+                ctx.fill(sx - 1, sy - 1, sx + 1, sy + 1, segColor);
+            }
+
+            String timeStr = now.format(HM_FMT);
+            int boxW = Math.max(mc.font.width(timeStr) + 8, radius * 2 - 4);
+            int boxH = mc.font.lineHeight + 4;
+            int boxX = cx - boxW / 2;
+            int boxY = cy - boxH / 2;
+            ctx.fill(boxX, boxY, boxX + boxW, boxY + boxH, HudTheme.withAlpha(0x090A0E, 0.92f));
+            ctx.renderOutline(boxX, boxY, boxW, boxH, accentColor);
+
+            int tx = boxX + (boxW - mc.font.width(timeStr)) / 2;
+            int ty = boxY + (boxH - mc.font.lineHeight) / 2;
+            ctx.drawString(mc.font, timeStr, tx, ty, valueColor, false);
+
+            int infoX = cx + radius + 8;
+            if (x + width - infoX > 18) {
+                String secStr = String.format("%02ds", now.getSecond());
+                String clipped = mc.font.plainSubstrByWidth(secStr, (x + width - 6) - infoX);
+                ctx.drawString(mc.font, clipped, infoX, y + (height - mc.font.lineHeight) / 2, labelColor, false);
+            }
+            return;
+        }
+
         if (style == HudTheme.ClockStyle.ANALOG) {
             int radius = Math.max(7, Math.min(height / 2 - 3, 14));
             int cx = x + radius + 7;
             int cy = y + height / 2;
 
-            // Kadran halkası ve 12-3-6-9 noktaları
             ctx.renderOutline(cx - radius, cy - radius, radius * 2, radius * 2, accentColor);
-            ctx.fill(cx - 1, cy - radius + 1, cx + 1, cy - radius + 3, valueColor);
-            ctx.fill(cx + radius - 3, cy - 1, cx + radius - 1, cy + 1, valueColor);
-            ctx.fill(cx - 1, cy + radius - 3, cx + 1, cy + radius - 1, valueColor);
-            ctx.fill(cx - radius + 1, cy - 1, cx - radius + 3, cy + 1, valueColor);
-
-            // Akrep (saat) ve yelkovan (dakika) çizgileri
             double hourAngle = Math.toRadians(((now.getHour() % 12) + now.getMinute() / 60.0) * 30.0 - 90.0);
             double minAngle = Math.toRadians((now.getMinute() + now.getSecond() / 60.0) * 6.0 - 90.0);
 
@@ -235,43 +309,3 @@ public class StandardHudWidgets {
         if (shape == HudTheme.WidgetShape.PILL) {
             int inset = Math.min(3, height / 5);
             ctx.fill(x + inset, y, x + width - inset, y + height, bgColor);
-            ctx.fill(x, y + inset, x + inset, y + height - inset, bgColor);
-            ctx.fill(x + width - inset, y + inset, x + width, y + height - inset, bgColor);
-            ctx.renderOutline(x + inset, y, width - inset * 2, height, borderColor);
-        } else if (shape == HudTheme.WidgetShape.ROUNDED) {
-            ctx.fill(x + 1, y, x + width - 1, y + height, bgColor);
-            ctx.fill(x, y + 1, x + 1, y + height - 1, bgColor);
-            ctx.fill(x + width - 1, y + 1, x + width, y + height - 1, bgColor);
-            ctx.renderOutline(x + 1, y, width - 2, height, borderColor);
-        } else {
-            ctx.fill(x, y, x + width, y + height, bgColor);
-            ctx.renderOutline(x, y, width, height, borderColor);
-        }
-    }
-
-    private static String resolvePingText(Minecraft mc) {
-        if (mc.isLocalServer() || mc.getCurrentServer() == null) {
-            return "SP";
-        }
-        if (mc.player != null && mc.getConnection() != null) {
-            PlayerInfo info = mc.getConnection().getPlayerInfo(mc.player.getUUID());
-            if (info != null && info.getLatency() > 0) {
-                return info.getLatency() + "ms";
-            }
-        }
-        return "--ms";
-    }
-
-    private static String getPhaseLabel(long dayTime) {
-        if (dayTime < 6000L) {
-            return "Sabah";
-        }
-        if (dayTime < 12000L) {
-            return "Öğle";
-        }
-        if (dayTime < 13800L) {
-            return "Akşam";
-        }
-        return "Gece";
-    }
-}
