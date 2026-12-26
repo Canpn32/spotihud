@@ -30,18 +30,18 @@ public class SpotifyHudOverlay implements IGuiOverlay {
         if (w == null) {
             return false;
         }
-        String t = "";
+        String raw = "";
         try {
             if (w.type != null) {
-                t = String.valueOf(w.type).toLowerCase(Locale.ROOT);
+                raw = String.valueOf(w.type).toLowerCase(Locale.ROOT);
             }
         } catch (Throwable ignored) {
         }
-        if (t.isEmpty()) {
-            t = String.valueOf(w.id).toLowerCase(Locale.ROOT);
+        if (raw.isEmpty() || "null".equals(raw)) {
+            raw = String.valueOf(w.id).toLowerCase(Locale.ROOT);
         }
-        return t.equals("spotify") || t.equals("music") || t.equals("muzik") || t.equals("müzik")
-                || t.contains("spotify") || t.contains("music") || t.contains("muzik") || t.contains("müzik");
+        return raw.equals("spotify") || raw.equals("music") || raw.equals("muzik") || raw.equals("müzik")
+                || raw.contains("spotify") || raw.contains("music") || raw.contains("muzik") || raw.contains("müzik");
     }
 
     @Override
@@ -50,7 +50,6 @@ public class SpotifyHudOverlay implements IGuiOverlay {
         if (mc.player == null || mc.options.hideGui) {
             return;
         }
-        // Editör ekranı açıksa çakışma olmaması için overlay'i burada atla (veya kendi ekranın çizsin)
         if (mc.screen instanceof WidgetEditorScreen) {
             return;
         }
@@ -59,13 +58,14 @@ public class SpotifyHudOverlay implements IGuiOverlay {
         if (widgetManager != null && widgetManager.getWidgets() != null && !widgetManager.getWidgets().isEmpty()) {
             boolean renderedAnyMusic = false;
             for (HudWidget w : widgetManager.getWidgets()) {
-                if (isMusicWidget(w)) {
+                if (StandardHudWidgets.isStandardWidget(w)) {
+                    StandardHudWidgets.render(mc, guiGraphics, w, s);
+                } else if (isMusicWidget(w)) {
                     w.visible = true;
                     renderSingleWidget(mc, guiGraphics, w, s, s.getSmoothProgress());
                     renderedAnyMusic = true;
                 }
             }
-            // Widget listesinde müzik widget'ı tanımlıysa ama görünmez/eklenmemişse varsayılan köşede göster
             if (!renderedAnyMusic) {
                 renderCard(guiGraphics, mc, s, 12, 12, 240, 88, s.getSmoothProgress());
             }
@@ -103,18 +103,18 @@ public class SpotifyHudOverlay implements IGuiOverlay {
 
         RenderSystem.enableBlend();
 
-        // Ana kart gövdesi ve çerçeve
+        // Kart arka planı ve çerçevesi
         ctx.fill(x, y, x + w, y + h, cardBg);
         ctx.renderOutline(x, y, w, h, cardBorder);
 
-        // Sol: Kapak alanı (gerçek albüm kapağı dokusu gelene kadar renkli kutu + nota)
+        // Sol: Kapak alanı
         int coverX = x + 12;
         int coverY = y + 10;
         int coverSize = 28;
         ctx.fill(coverX, coverY, coverX + coverSize, coverY + coverSize, coverBg);
         ctx.drawCenteredString(mc.font, "♪", coverX + coverSize / 2, coverY + 10, textMain);
 
-        // Sağ üst: Ekolayzır çubukları
+        // Sağ üst: Hareketli ekolayzır çubukları
         int eqX = x + w - 34;
         int eqY = y + 14;
         int[] heights = {5, 10, 14, 8, 13, 7, 11};
@@ -129,7 +129,7 @@ public class SpotifyHudOverlay implements IGuiOverlay {
             ctx.fill(bx, by, bx + 2, by + barH, barColor);
         }
 
-        // Şarkı başlığı ve sağdan sola kayan sanatçı adı
+        // Şarkı adı ve sağdan sola kayan sanatçı adı
         int textX = coverX + coverSize + 10;
         int maxTextW = Math.max(48, eqX - textX - 8);
         String safeTitle = s.title != null ? s.title : "Şarkı Bekleniyor";
@@ -138,7 +138,7 @@ public class SpotifyHudOverlay implements IGuiOverlay {
         ctx.drawString(mc.font, mc.font.plainSubstrByWidth(safeTitle, maxTextW), textX, y + 11, textMain, false);
         drawScrollingArtist(ctx, mc.font, safeArtist, textX, y + 23, maxTextW, textSub);
 
-        // Kontrol simgeleri (ilerleme çubuğunun üzerinde, kart içinde)
+        // Kontrol simgeleri (ilerleme çubuğunun üstünde, kart içinde)
         int ctrlY = y + h - 22;
         int centerX = x + w / 2;
         ctx.drawCenteredString(mc.font, "⏮", centerX - 38, ctrlY, textMain);
