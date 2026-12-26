@@ -1,0 +1,24 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+
+[[mods]]
+modId="spotihud"
+version="1.1.0"
+displayName="SpotiHUD"
+logoFile="icon.png"
+description="Ultra-lightweight, shader-friendly Spotify HUD and customizable widget editor for Forge 1.20.1."
+
+[[dependencies.spotihud]]
+    modId="forge"
+    mandatory=true
+    versionRange="[47,)"
+    ordering="NONE"
+    side="CLIENT"
+
+[[dependencies.spotihud]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="[1.20.1,1.21)"
+    ordering="NONE"
+    side="CLIENT"
