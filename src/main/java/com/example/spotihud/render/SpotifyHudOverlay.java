@@ -3,29 +3,55 @@ package com.example.spotihud.render;
 import com.example.spotihud.HudTheme;
 import com.example.spotihud.spotify.SpotifyController;
 import com.example.spotihud.spotify.TrackState;
+import com.example.spotihud.widget.HudWidget;
+import com.example.spotihud.widget.WidgetManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraftforge.client.gui.overlay.ForgeGui;
 import net.minecraftforge.client.gui.overlay.IGuiOverlay;
 
-public class SpotifyHudOverlay {
+public class SpotifyHudOverlay implements IGuiOverlay {
     private final SpotifyController controller;
+    private final WidgetManager widgetManager;
 
     public SpotifyHudOverlay(SpotifyController controller) {
-        this.controller = controller;
+        this(controller, null);
     }
 
-    public IGuiOverlay createOverlay() {
-        return (gui, partialTick, screenWidth, screenHeight) -> {
-            Minecraft mc = Minecraft.getInstance();
-            if (mc.player == null || mc.options.hideGui) {
-                return;
+    public SpotifyHudOverlay(SpotifyController controller, WidgetManager widgetManager) {
+        this.controller = controller;
+        this.widgetManager = widgetManager;
+    }
+
+    @Override
+    public void render(ForgeGui gui, GuiGraphics guiGraphics, float partialTick, int screenWidth, int screenHeight) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.options.hideGui) {
+            return;
+        }
+        TrackState s = controller.getState();
+        if (widgetManager != null && widgetManager.getWidgets() != null && !widgetManager.getWidgets().isEmpty()) {
+            for (HudWidget w : widgetManager.getWidgets()) {
+                renderSingleWidget(mc, guiGraphics, w, s, s.getSmoothProgress());
             }
-            renderCard(gui, mc, controller.getState(), 12, 12, 220, 88);
-        };
+        } else {
+            renderCard(guiGraphics, mc, s, 12, 12, 220, 88, s.getSmoothProgress());
+        }
+    }
+
+    public static void renderSingleWidget(Minecraft mc, GuiGraphics ctx, HudWidget w, TrackState s, float progress) {
+        if (w == null || !w.visible) {
+            return;
+        }
+        renderCard(ctx, mc, s, w.x, w.y, Math.max(120, w.width), Math.max(56, w.height), progress);
     }
 
     public static void renderCard(GuiGraphics ctx, Minecraft mc, TrackState s, int x, int y, int w, int h) {
+        renderCard(ctx, mc, s, x, y, w, h, s.getSmoothProgress());
+    }
+
+    public static void renderCard(GuiGraphics ctx, Minecraft mc, TrackState s, int x, int y, int w, int h, float progress) {
         float alpha = HudTheme.opacity;
         int panelBase = HudTheme.followTrackTheme ? s.panelRgb : 0x0B0B0E;
         int dominantBase = HudTheme.followTrackTheme ? s.dominantRgb : 0x2A2430;
@@ -41,18 +67,15 @@ public class SpotifyHudOverlay {
 
         RenderSystem.enableBlend();
 
-        // Ana kart gövdesi ve ince çerçeve
         ctx.fill(x, y, x + w, y + h, cardBg);
         ctx.renderOutline(x, y, w, h, cardBorder);
 
-        // Sol: Kapak alanı (28x28)
         int coverX = x + 12;
         int coverY = y + 10;
         int coverSize = 28;
         ctx.fill(coverX, coverY, coverX + coverSize, coverY + coverSize, coverBg);
         ctx.drawCenteredString(mc.font, "♪", coverX + coverSize / 2, coverY + 10, textMain);
 
-        // Sağ üst: Dikey ekolayzır çubukları
         int eqX = x + w - 34;
         int eqY = y + 14;
         int[] heights = {5, 10, 14, 8, 13, 7, 11};
@@ -67,7 +90,6 @@ public class SpotifyHudOverlay {
             ctx.fill(bx, by, bx + 2, by + barH, barColor);
         }
 
-        // Başlık ve sanatçı
         int textX = coverX + coverSize + 10;
         int maxTextW = Math.max(40, eqX - textX - 6);
         String title = mc.font.plainSubstrByWidth(s.title, maxTextW);
@@ -75,18 +97,17 @@ public class SpotifyHudOverlay {
         ctx.drawString(mc.font, title, textX, y + 11, textMain, false);
         ctx.drawString(mc.font, artist, textX, y + 23, textSub, false);
 
-        // İlerleme çubuğu
         int barX = x + 12;
         int barY = y + 46;
         int barW = w - 24;
         int barH = 4;
         ctx.fill(barX, barY, barX + barW, barY + barH, trackBg);
-        int filledW = Math.round(barW * s.getSmoothProgress());
+        float clampedProgress = Math.max(0.0f, Math.min(1.0f, progress));
+        int filledW = Math.round(barW * clampedProgress);
         if (filledW > 0) {
             ctx.fill(barX, barY, barX + filledW, barY + barH, trackFill);
         }
 
-        // Alt kontrol simgeleri (Önceki, Oynat/Duraklat, Sonraki, Çıkış/Cihaz)
         int ctrlY = y + 62;
         int centerX = x + w / 2;
         ctx.drawCenteredString(mc.font, "⏮", centerX - 38, ctrlY, textMain);
